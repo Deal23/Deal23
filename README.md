@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://scholar.google.com/citations?user=GUH-kwcAAAAJ"><img src="https://img.shields.io/badge/Google%20Scholar%20citations-117-blue" alt="Google Scholar total citations" /></a>
+  <a href="https://scholar.google.com/citations?user=GUH-kwcAAAAJ"><img src="https://img.shields.io/badge/Google%20Scholar%20citations-118-blue" alt="Google Scholar total citations" /></a>
   <img src="https://komarev.com/ghpvc/?username=deal23&color=blue" alt="Profile views" />
 </p>
 
