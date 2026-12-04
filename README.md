@@ -36,6 +36,10 @@
 
 *Citations: Google Scholar, updated daily when available · Impact factors: easyScholar*
 
+<!-- Citation updates use SerpApi as a fallback when Scholar blocks direct access.
+     Configure the repository Actions secret SERPAPI_API_KEY to enable the fallback.
+     SerpApi usage is subject to the account's quota and pricing. -->
+
 ## 🎓 Education & honors
 
 - **Ph.D., Engineering Thermophysics** — Technical Institute of Physics and Chemistry, CAS, 2023–

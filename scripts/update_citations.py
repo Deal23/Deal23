@@ -3,8 +3,11 @@
 
 from html.parser import HTMLParser
 from pathlib import Path
+import json
+import os
 import re
 import sys
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 URL = "https://scholar.google.com/citations?user=GUH-kwcAAAAJ&hl=en&pagesize=100"
@@ -92,11 +95,53 @@ def update_readme(text, counts):
     return "".join(lines)
 
 
+def parse_serpapi(data):
+    if not isinstance(data, dict) or data.get("error"):
+        raise ValueError("SerpApi returned an error or invalid response")
+    try:
+        table = data["cited_by"]["table"]
+        totals = [item["citations"]["all"] for item in table if "citations" in item]
+        articles = data["articles"]
+        if len(totals) != 1 or type(totals[0]) is not int or totals[0] < 0 or not isinstance(articles, list):
+            raise ValueError("Invalid SerpApi citation data")
+        result = {"total": totals[0]}
+        for doi, title in PAPERS.items():
+            matches = [article for article in articles if normalize(title) in normalize(article.get("title", ""))]
+            if len(matches) != 1:
+                raise ValueError(f"Expected one SerpApi article for {doi}, found {len(matches)}")
+            cited_by = matches[0].get("cited_by", {})
+            count = cited_by.get("value", 0) if isinstance(cited_by, dict) else None
+            if type(count) is not int or count < 0 or (cited_by and "value" not in cited_by):
+                raise ValueError(f"Invalid SerpApi citation count for {doi}")
+            result[doi] = count
+        return result
+    except (KeyError, TypeError, AttributeError) as error:
+        raise ValueError("Incomplete SerpApi response") from error
+
+
+def fetch_serpapi(api_key):
+    params = urlencode({"engine": "google_scholar_author", "author_id": "GUH-kwcAAAAJ",
+                        "hl": "en", "num": 100, "api_key": api_key})
+    # Do not expose the request URL or API key in error messages.
+    try:
+        with urlopen("https://serpapi.com/search.json?" + params, timeout=60) as response:
+            return parse_serpapi(json.load(response))
+    except Exception as error:
+        raise ValueError(f"SerpApi request or response failed ({type(error).__name__})") from None
+
+
 def main():
-    request = Request(URL, headers={"User-Agent": "Mozilla/5.0 (compatible; citation-update/1.0)"})
-    with urlopen(request, timeout=30) as response:
-        html = response.read().decode("utf-8")
-    updated = update_readme(README.read_text(encoding="utf-8"), parse(html))
+    try:
+        request = Request(URL, headers={"User-Agent": "Mozilla/5.0 (compatible; citation-update/1.0)"})
+        with urlopen(request, timeout=30) as response:
+            counts = parse(response.read().decode("utf-8"))
+    except Exception as error:
+        api_key = os.environ.get("SERPAPI_API_KEY")
+        if not api_key:
+            raise ValueError(f"Direct Scholar request failed ({error}); configure SERPAPI_API_KEY for fallback") from error
+        print(f"Direct Scholar request failed ({error}); trying SerpApi", file=sys.stderr)
+        counts = fetch_serpapi(api_key)
+    updated = update_readme(README.read_text(encoding="utf-8"), counts)
     README.write_text(updated, encoding="utf-8")
 
 
